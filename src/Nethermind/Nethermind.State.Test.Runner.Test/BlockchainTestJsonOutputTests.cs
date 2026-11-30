@@ -201,6 +201,34 @@ public class BlockchainTestJsonOutputTests
         }
     }
 
+    /// <remarks>Under a command name such as <c>blocktest</c>, an unknown option reads as a path that does not exist, which exits 2 as well.</remarks>
+    [Test]
+    public async Task An_option_the_command_does_not_take_is_an_error_before_anything_runs(
+        [Values("--blockTest", "--engineTest", "--buildTest")] string testType)
+    {
+        (string stdout, string stderr, int exitCode) = await NethtestProcess.RunWithExitCode([testType, "--no-such-option", "--input", WriteFixture(), "--neverTrace"]);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(exitCode, Is.EqualTo(2));
+            Assert.That(stdout, Is.Empty, "no fixture may run after a usage error");
+            Assert.That(stderr, Does.Contain("--no-such-option"));
+        }
+    }
+
+    [Test]
+    public async Task Naming_two_test_types_is_an_error_before_anything_runs()
+    {
+        (string stdout, string stderr, int exitCode) = await NethtestProcess.RunWithExitCode(["blocktest", "--engineTest", WriteFixture(), "--neverTrace"]);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(exitCode, Is.EqualTo(2));
+            Assert.That(stdout, Is.Empty, "no fixture may run after a usage error");
+            Assert.That(stderr, Does.Contain("Please specify one of"));
+        }
+    }
+
     [Test]
     public async Task A_missing_path_on_stdin_fails_only_its_own_line()
     {

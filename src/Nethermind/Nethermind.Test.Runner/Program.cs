@@ -172,7 +172,16 @@ internal class Program
             else if (option is not HelpOption) option.Recursive = true;
         }
 
-        return await rootCommand.Parse(args).InvokeAsync();
+        // A usage error, such as an option the command does not take, stops the run before any fixture runs and exits
+        // as input that could not run does, where System.CommandLine's own exit for it is 1.
+        ParseResult parseResult = rootCommand.Parse(args);
+        if (parseResult.Errors.Count > 0)
+        {
+            foreach (System.CommandLine.Parsing.ParseError error in parseResult.Errors) Console.Error.WriteLine(error.Message);
+            return IncompleteInputExitCode;
+        }
+
+        return await parseResult.InvokeAsync();
     }
 
     /// <summary>Prints one line naming the client, the tool and the build, so a harness can record which build ran.</summary>
@@ -186,8 +195,9 @@ internal class Program
     }
 
     /// <summary>
-    /// The exit status of a block or engine test run that could not run all of its input: a path that does not exist
-    /// or cannot be read, or a fixture file that cannot be loaded, which still leaves the other files to run.
+    /// The exit status of a block or engine test run that could not run all of its input: a usage error, such as an
+    /// option the command does not take, a path that does not exist or cannot be read, or a fixture file that cannot
+    /// be loaded, which still leaves the other files to run.
     /// </summary>
     /// <remarks>A fixture that runs and fails still exits 0, which the nethtest workflow relies on.</remarks>
     private const int IncompleteInputExitCode = 2;
@@ -221,7 +231,7 @@ internal class Program
         if (testTypeCount != 1)
         {
             Console.Error.WriteLine("Please specify one of: blocktest, enginetest, buildtest, --stateTest, --blockTest, --engineTest, --buildTest, --engineXTest, --engineReorgTest, --txTest, or --zkevmTest");
-            return 1;
+            return IncompleteInputExitCode;
         }
 
         if (isEngineXTest && trace)
